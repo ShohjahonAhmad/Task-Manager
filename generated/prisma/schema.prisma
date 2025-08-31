@@ -1,0 +1,92 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int           @id @default(autoincrement()) @map("user_id")
+  name         String
+  username     String        @unique
+  email        String        @unique
+  password     String
+  verified     Boolean       @default(false)
+  verifyToken  String?       @unique
+  tokenExpiry  DateTime?
+  createdAt    DateTime      @default(now()) @map("created_at")
+  role         Role          @default(USER)
+  tasks        Task[]        @relation("UserTasks")
+  activityLogs ActivityLog[]
+
+  @@map("users")
+}
+
+model Task {
+  id           Int           @id @default(autoincrement()) @map("task_id")
+  userId       Int?          @map("user_id")
+  title        String
+  description  String
+  deadline     DateTime
+  priority     Priority      @default(LOW)
+  status       Status        @default(PENDING)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  author       User?         @relation("UserTasks", fields: [userId], references: [id])
+  tags         Tag[]         @relation("TagToTask")
+  activityLogs ActivityLog[]
+
+  @@map("tasks")
+}
+
+model Tag {
+  id    Int    @id @default(autoincrement()) @map("tag_id")
+  name  String @unique
+  tasks Task[] @relation("TagToTask")
+
+  @@map("tags")
+}
+
+model ActivityLog {
+  id        Int      @id @default(autoincrement()) @map("activity_log_id")
+  userId    Int      @map("user_id")
+  taskId    Int      @map("task_id")
+  action    ACTION
+  timestamp DateTime @default(now())
+
+  task Task @relation(fields: [taskId], references: [id])
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([taskId])
+  @@map("activity_logs")
+}
+
+enum ACTION {
+  CREATE
+  UPDATE
+  DELETE
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Status {
+  PENDING
+  COMPLETED
+  MISSED
+  ON_HOLD
+}
+
+enum Priority {
+  NONE
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
